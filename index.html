@@ -127,5 +127,9 @@ AFRAME.registerComponent('hold-pose',{
   requestAnimationFrame(tick);
 }
 </script>
+<script>
+// Seuil automatique (Otsu) : le marqueur reste détecté même s'il est imprimé gris ou très éclairé
+(function(){const iv=setInterval(()=>{try{const s=document.querySelector('a-scene').systems.arjs;const c=s&&s._arSession&&s._arSession.arContext.arController;if(c){c.setThresholdMode(2);clearInterval(iv);}}catch(e){}},200);})();
+</script>
 </body>
 </html>
