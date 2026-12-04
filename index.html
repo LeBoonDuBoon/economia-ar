@@ -24,6 +24,11 @@
   .chip.bad .dot{background:#ef4444;animation:b .6s infinite alternate}@keyframes b{to{opacity:.25}}
   .hint{background:rgba(18,25,43,.85);color:#fff;font-size:14px;padding:8px 14px;border-radius:12px;text-align:center}
   .hidden{display:none}
+  .sizebox{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 62px);z-index:15;display:flex;align-items:center;gap:6px}
+  .sizebox .size{position:static}
+  .pm{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.95);color:#12192b;font:800 22px -apple-system,system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+  .pct{background:rgba(18,25,43,.85);color:#fff;font:700 13px -apple-system,system-ui,sans-serif;padding:6px 9px;border-radius:999px;min-width:46px;text-align:center}
+  .play{pointer-events:auto;border:0;background:#f26b21;color:#fff;font:800 18px -apple-system,system-ui,sans-serif;padding:14px 26px;border-radius:999px;box-shadow:0 8px 24px rgba(242,107,33,.45)}
   .size{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 12px);z-index:15;background:rgba(255,255,255,.95);color:#12192b;font:700 13px -apple-system,system-ui,sans-serif;border:0;border-radius:999px;padding:8px 12px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 </style>
 </head>
@@ -35,13 +40,25 @@
   <div class="n2">Défaut détecté · Imprimante 3</div>
   <div class="n3">Coin décollé (warping). Impression mise en pause.</div></div>
 </div>
-<button class="size" id="sizeBtn">Taille réelle</button>
+<div class="sizebox"><button class="size" id="sizeBtn">Taille réelle</button><button class="pm" id="minus">−</button><span class="pct" id="pct">100 %</span><button class="pm" id="plus">+</button></div>
 <div class="ui bot">
   <div class="hint" id="hint">Chargement de l'imprimante 3D…</div>
+  <button class="play hidden" id="play">▶ Lancer la simulation</button>
   <div class="chip hidden" id="chip"><span class="dot"></span><span id="chipTxt">Impression en cours · l'IA surveille</span></div>
 </div>
 
 <script>
+AFRAME.registerComponent('sim-anim',{
+  // Animation lancée par bouton, au ralenti, qui s'arrête sur l'alerte à la fin
+  schema:{speed:{default:0.5}},
+  init(){ this.mixer=null; this.t=0; this.playing=false;
+    this.el.addEventListener('model-loaded',e=>{ const m=e.detail.model; const clip=(m.animations||[])[0]; if(!clip) return;
+      this.mixer=new THREE.AnimationMixer(m); this.dur=clip.duration; const a=this.mixer.clipAction(clip);
+      a.setLoop(THREE.LoopOnce); a.clampWhenFinished=true; a.play(); this.mixer.setTime(0.001); }); },
+  start(){ if(!this.mixer) return; this.t=0; this.mixer.setTime(0.001); this.playing=true; this.el.emit('simStart'); },
+  tick(time,dt){ if(!this.mixer||!this.playing) return; this.t=Math.min(this.dur-0.001,this.t+(dt/1000)*this.data.speed);
+    this.mixer.setTime(this.t); if(this.t>=this.dur-0.001){ this.playing=false; this.el.emit('simEnd'); } }
+});
 AFRAME.registerComponent('hold-pose',{
   // Suit le marqueur avec un filtre "One Euro" : très lissé quand on bouge peu, réactif quand on bouge vite.
   // Garde la dernière position quelques instants si le marqueur est perdu.
@@ -75,10 +92,10 @@ AFRAME.registerComponent('hold-pose',{
 });
 </script>
 <a-scene embedded vr-mode-ui="enabled: false" renderer="logarithmicDepthBuffer: true; colorManagement: true"
-  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5; cameraParametersUrl: camera_para.dat; maxDetectionRate: 60;">
-  <a-marker id="mk" type="pattern" url="marker.patt" smooth="true" smoothCount="3" smoothTolerance="0.02" smoothThreshold="3" emitevents="true"></a-marker>
-  <a-entity id="holder" hold-pose="target: #mk; holdMs: 1200; posMin: 0.3; posBeta: 0.8; rotMin: 0.25; rotBeta: 0.6" visible="false">
-    <a-entity id="model" animation-mixer="clip: Simulation; loop: repeat" scale="8.3333 8.3333 8.3333"></a-entity>
+  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5; cameraParametersUrl: camera_para.dat; maxDetectionRate: 60; sourceWidth: 1280; sourceHeight: 960; displayWidth: 1280; displayHeight: 960; canvasWidth: 1280; canvasHeight: 960;">
+  <a-marker id="mk" type="pattern" url="marker.patt" smooth="true" smoothCount="4" smoothTolerance="0.02" smoothThreshold="3" minConfidence="0.4" emitevents="true"></a-marker>
+  <a-entity id="holder" hold-pose="target: #mk; holdMs: 3000; posMin: 0.22; posBeta: 0.8; rotMin: 0.18; rotBeta: 0.6" visible="false">
+    <a-entity id="model" sim-anim scale="8.3333 8.3333 8.3333"></a-entity>
   </a-entity>
   <a-entity light="type: ambient; intensity: 1.2"></a-entity>
   <a-entity light="type: directional; intensity: 1.6" position="1 3 2"></a-entity>
@@ -93,7 +110,7 @@ AFRAME.registerComponent('hold-pose',{
   const holder=document.getElementById('holder');
   // Chargement du modèle avec pourcentage, puis affichage seulement quand il est prêt
   let loaded=false;
-  model.addEventListener('model-loaded',()=>{loaded=true; hint.textContent='Visez le marqueur sur le support'; if(seen){hint.classList.add('hidden');chip.classList.remove('hidden');}});
+  model.addEventListener('model-loaded',()=>{loaded=true; hint.textContent='Visez le marqueur sur le support'; if(seen) showUI();});
   model.addEventListener('model-error',()=>{hint.textContent='Erreur de chargement : rechargez la page';});
   (async()=>{
     try{
@@ -106,17 +123,26 @@ AFRAME.registerComponent('hold-pose',{
       model.setAttribute('gltf-model','url('+url+')');
     }catch(e){ model.setAttribute('gltf-model','url(econom-ia.glb)'); }
   })();
-  // Taille réelle (socle 31 x 35,5 cm avec le marqueur de 12 cm) ou maquette réduite pour regarder de près
-  const sizeBtn=document.getElementById('sizeBtn'); let real=true;
-  sizeBtn.addEventListener('click',()=>{ real=!real; const s=real?8.3333:3.2;
-    model.setAttribute('scale',s+' '+s+' '+s); sizeBtn.textContent=real?'Taille réelle':'Maquette réduite'; });
-  holder.addEventListener('poseShown',()=>{seen=true; if(loaded){hint.classList.add('hidden');chip.classList.remove('hidden');}});
-  holder.addEventListener('poseHidden',()=>{seen=false;hint.classList.remove('hidden');chip.classList.add('hidden');notif.classList.remove('on');brand.style.visibility='visible';last=-1;});
+  // Taille réelle (socle 31 x 35,5 cm avec le marqueur de 12 cm) ou maquette réduite, + réglage fin mémorisé
+  const sizeBtn=document.getElementById('sizeBtn'), pct=document.getElementById('pct'); let real=true;
+  let k=1; try{ k=parseFloat(localStorage.getItem('ecoScale'))||1; }catch(e){}
+  function applyScale(){ const s=(real?8.3333:3.2)*k; model.setAttribute('scale',s+' '+s+' '+s); pct.textContent=Math.round(k*100)+' %'; sizeBtn.textContent=real?'Taille réelle':'Maquette réduite'; try{localStorage.setItem('ecoScale',k);}catch(e){} }
+  sizeBtn.addEventListener('click',()=>{ real=!real; applyScale(); });
+  document.getElementById('plus').addEventListener('click',()=>{ k=Math.min(2.5,+(k*1.08).toFixed(3)); applyScale(); });
+  document.getElementById('minus').addEventListener('click',()=>{ k=Math.max(0.4,+(k/1.08).toFixed(3)); applyScale(); });
+  applyScale();
+  // Bouton lancer / rejouer
+  const play=document.getElementById('play'); let started=false;
+  play.addEventListener('click',()=>{ const c=model.components['sim-anim']; if(!c||!c.mixer) return; started=true; last=-1; notif.classList.remove('on'); brand.style.visibility='visible'; c.start(); play.classList.add('hidden'); });
+  model.addEventListener('simEnd',()=>{ play.textContent='↻ Rejouer la simulation'; if(seen) play.classList.remove('hidden'); });
+  const showUI=()=>{ hint.classList.add('hidden'); chip.classList.remove('hidden'); const c=model.components['sim-anim']; if(!c||!c.playing) play.classList.remove('hidden'); if(!started){chipTxt.textContent='Prête · lancez la simulation'; chip.classList.remove('bad');} };
+  holder.addEventListener('poseShown',()=>{seen=true; if(loaded) showUI();});
+  holder.addEventListener('poseHidden',()=>{seen=false;hint.classList.remove('hidden');chip.classList.add('hidden');play.classList.add('hidden');notif.classList.remove('on');brand.style.visibility='visible';last=-1;});
   function tick(){
-    const am=model.components['animation-mixer'];
-    const t=am&&am.mixer?am.mixer.time%12:0;
+    const c=model.components['sim-anim'];
+    const t=c?c.t:0;
     const p=t<6?0:t<8?1:2;
-    if(seen&&loaded&&p!==last){
+    if(seen&&loaded&&started&&p!==last){
       last=p;
       notif.classList.toggle('on',p===2); brand.style.visibility=p===2?'hidden':'visible';
       chip.classList.toggle('bad',p===2);
