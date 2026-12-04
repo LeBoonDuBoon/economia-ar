@@ -92,9 +92,9 @@ AFRAME.registerComponent('hold-pose',{
 });
 </script>
 <a-scene embedded vr-mode-ui="enabled: false" renderer="logarithmicDepthBuffer: true; colorManagement: true"
-  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5; cameraParametersUrl: camera_para.dat; maxDetectionRate: 60; sourceWidth: 1280; sourceHeight: 960; displayWidth: 1280; displayHeight: 960; canvasWidth: 1280; canvasHeight: 960;">
+  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5; cameraParametersUrl: camera_para.dat; maxDetectionRate: 60;">
   <a-marker id="mk" type="pattern" url="marker.patt" smooth="true" smoothCount="4" smoothTolerance="0.02" smoothThreshold="3" minConfidence="0.4" emitevents="true"></a-marker>
-  <a-entity id="holder" hold-pose="target: #mk; holdMs: 3000; posMin: 0.22; posBeta: 0.8; rotMin: 0.18; rotBeta: 0.6" visible="false">
+  <a-entity id="holder" hold-pose="target: #mk; holdMs: 900; posMin: 0.22; posBeta: 0.8; rotMin: 0.18; rotBeta: 0.6" visible="false">
     <a-entity id="model" sim-anim scale="8.3333 8.3333 8.3333"></a-entity>
   </a-entity>
   <a-entity light="type: ambient; intensity: 1.2"></a-entity>
@@ -154,8 +154,8 @@ AFRAME.registerComponent('hold-pose',{
 }
 </script>
 <script>
-// Seuil automatique (Otsu) : le marqueur reste détecté même s'il est imprimé gris ou très éclairé
-(function(){const iv=setInterval(()=>{try{const s=document.querySelector('a-scene').systems.arjs;const c=s&&s._arSession&&s._arSession.arContext.arController;if(c){c.setThresholdMode(2);clearInterval(iv);}}catch(e){}},200);})();
+// Seuil adaptatif local : marqueur gris, éclairage inégal et fonds colorés (testé sur la vidéo du stand)
+(function(){const iv=setInterval(()=>{try{const s=document.querySelector('a-scene').systems.arjs;const c=s&&s._arSession&&s._arSession.arContext.arController;if(c){c.setThresholdMode(3);clearInterval(iv);}}catch(e){}},200);})();
 </script>
 </body>
 </html>
