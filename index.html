@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Econom'IA · Réalité augmentée</title>
+<script src="aframe.min.js"></script>
+<script src="aframe-extras.min.js"></script>
+<script src="aframe-ar.js"></script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;background:#000}
+  .ui{position:fixed;left:0;right:0;z-index:10;pointer-events:none;display:flex;justify-content:center}
+  .top{top:calc(env(safe-area-inset-top) + 10px)}
+  .bot{bottom:calc(env(safe-area-inset-bottom) + 14px);flex-direction:column;align-items:center;gap:8px}
+  .brand{background:rgba(18,25,43,.85);color:#fff;font-weight:800;padding:8px 14px;border-radius:999px;font-size:16px}
+  .brand b{color:#f26b21}
+  .notif{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);width:min(92%,380px);transform:translate(-50%,-160%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);background:rgba(255,255,255,.97);border-radius:18px;padding:12px 14px;display:grid;grid-template-columns:40px 1fr;gap:10px;box-shadow:0 12px 30px rgba(0,0,0,.35);z-index:20;color:#12192b}
+  .notif.on{transform:translate(-50%,0)}
+  .ico{width:40px;height:40px;border-radius:10px;background:#f26b21;display:grid;place-items:center}
+  .n1{display:flex;justify-content:space-between;font-size:12px;color:#5b6478}
+  .n2{font-weight:800;font-size:15px}.n3{font-size:14px}
+  .chip{background:rgba(255,255,255,.95);color:#12192b;font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;display:flex;gap:8px;align-items:center}
+  .dot{width:10px;height:10px;border-radius:50%;background:#16a34a}
+  .chip.bad .dot{background:#ef4444;animation:b .6s infinite alternate}@keyframes b{to{opacity:.25}}
+  .hint{background:rgba(18,25,43,.85);color:#fff;font-size:14px;padding:8px 14px;border-radius:12px;text-align:center}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="ui top" id="brandBar"><div class="brand">Econom'<b>IA</b></div></div>
+<div class="notif" id="notif">
+  <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20Z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg></div>
+  <div><div class="n1"><span>ECONOM'IA</span><span>maintenant</span></div>
+  <div class="n2">Défaut détecté · Imprimante 3</div>
+  <div class="n3">Coin décollé (warping). Impression mise en pause.</div></div>
+</div>
+<div class="ui bot">
+  <div class="hint" id="hint">Visez le marqueur sur le support</div>
+  <div class="chip hidden" id="chip"><span class="dot"></span><span id="chipTxt">Impression en cours · l'IA surveille</span></div>
+</div>
+
+<a-scene embedded vr-mode-ui="enabled: false" renderer="logarithmicDepthBuffer: true; colorManagement: true"
+  arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; patternRatio: 0.5; cameraParametersUrl: camera_para.dat;">
+  <a-marker id="mk" type="pattern" url="marker.patt" smooth="true" smoothCount="5" smoothTolerance="0.01" smoothThreshold="2" emitevents="true">
+    <a-entity id="model" gltf-model="url(econom-ia.glb)" animation-mixer="clip: Simulation; loop: repeat" scale="3 3 3" position="0 0 0"></a-entity>
+  </a-marker>
+  <a-entity light="type: ambient; intensity: 1.2"></a-entity>
+  <a-entity light="type: directional; intensity: 1.6" position="1 3 2"></a-entity>
+  <a-entity camera></a-entity>
+</a-scene>
+
+<script>
+{
+  const mk=document.getElementById('mk'), model=document.getElementById('model');
+  const notif=document.getElementById('notif'), chip=document.getElementById('chip'), chipTxt=document.getElementById('chipTxt'), hint=document.getElementById('hint'), brand=document.getElementById('brandBar');
+  let seen=false, last=-1;
+  mk.addEventListener('markerFound',()=>{seen=true;hint.classList.add('hidden');chip.classList.remove('hidden');});
+  mk.addEventListener('markerLost',()=>{seen=false;hint.classList.remove('hidden');chip.classList.add('hidden');notif.classList.remove('on');brand.style.visibility='visible';last=-1;});
+  function tick(){
+    const am=model.components['animation-mixer'];
+    const t=am&&am.mixer?am.mixer.time%12:0;
+    const p=t<6?0:t<8?1:2;
+    if(seen&&p!==last){
+      last=p;
+      notif.classList.toggle('on',p===2); brand.style.visibility=p===2?'hidden':'visible';
+      chip.classList.toggle('bad',p===2);
+      chipTxt.textContent=p===0?"Impression en cours · l'IA surveille":p===1?"L'IA analyse une anomalie…":"Défaut détecté · impression en pause";
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
