@@ -52,11 +52,11 @@ AFRAME.registerComponent('sim-anim',{
   // Animation lancée par bouton, au ralenti, qui s'arrête sur l'alerte à la fin
   schema:{speed:{default:0.5}},
   init(){ this.mixer=null; this.t=0; this.playing=false;
-    this.el.addEventListener('model-loaded',e=>{ const m=e.detail.model; const clip=(m.animations||[])[0]; if(!clip) return;
+    this.el.addEventListener('model-loaded',e=>{ const m=e.detail.model; m.traverse(o=>{ if(o.isMesh) o.frustumCulled=false; }); const clip=(m.animations||[])[0]; if(!clip) return;
       this.mixer=new THREE.AnimationMixer(m); this.dur=clip.duration; const a=this.mixer.clipAction(clip);
       a.setLoop(THREE.LoopOnce); a.clampWhenFinished=true; a.play(); this.mixer.setTime(0.001); }); },
-  start(){ if(!this.mixer) return; this.t=0; this.mixer.setTime(0.001); this.playing=true; this.el.emit('simStart'); },
-  tick(time,dt){ if(!this.mixer||!this.playing) return; this.t=Math.min(this.dur-0.001,this.t+(dt/1000)*this.data.speed);
+  start(){ if(!this.mixer) return; this.t=0; this.mixer.stopAllAction(); const a=this.mixer._actions[0]; if(a){a.reset(); a.play();} this.mixer.setTime(0.001); this.playing=true; this.el.emit('simStart'); },
+  tick(time,dt){ if(!this.mixer||!this.playing) return; const hp=document.getElementById('holder').object3D; if(!hp.visible) return; dt=Math.min(dt,100); this.t=Math.min(this.dur-0.001,this.t+(dt/1000)*this.data.speed);
     this.mixer.setTime(this.t); if(this.t>=this.dur-0.001){ this.playing=false; this.el.emit('simEnd'); } }
 });
 AFRAME.registerComponent('hold-pose',{
@@ -86,7 +86,7 @@ AFRAME.registerComponent('hold-pose',{
       }
       o.matrix.compose(this.fp,this.fq,this.s); o.matrixWorldNeedsUpdate=true; this.last=t;
     }
-    const show=(t-this.last)<d.holdMs;
+    const sim=document.getElementById('model').components['sim-anim']; const hold=(sim&&sim.playing)?3000:d.holdMs; const show=(t-this.last)<hold;
     if(show!==this.shown){ this.shown=show; o.visible=show; this.el.emit(show?'poseShown':'poseHidden'); }
   }
 });
@@ -156,6 +156,9 @@ AFRAME.registerComponent('hold-pose',{
 <script>
 // Seuil adaptatif local : marqueur gris, éclairage inégal et fonds colorés (testé sur la vidéo du stand)
 (function(){const iv=setInterval(()=>{try{const s=document.querySelector('a-scene').systems.arjs;const c=s&&s._arSession&&s._arSession.arContext.arController;if(c){c.setThresholdMode(3);clearInterval(iv);}}catch(e){}},200);})();
+</script>
+<script>
+document.querySelector('a-scene').addEventListener('renderstart',()=>{ const c=document.querySelector('a-scene').canvas; c.addEventListener('webglcontextlost',e=>{ e.preventDefault(); const h=document.getElementById('hint'); h.classList.remove('hidden'); h.textContent='Affichage 3D interrompu : rechargez la page'; }); });
 </script>
 </body>
 </html>
